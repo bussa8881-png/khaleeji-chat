@@ -1,0 +1,14 @@
+# إعدادات النشر على Render — خليجِي دردشة مجهولة
+# https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: khaleeji-chat
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: 20.0.0
+    healthCheckPath: /
+    autoDeploy: true

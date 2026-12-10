@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<title>خليجِي — دردشة مجهولة مع غريب خليجي</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Cairo:wght@600;700;900&display=swap" rel="stylesheet">
+<script src="/socket.io/socket.io.js"></script>
+<style>
+/* ============ متغيرات الثيم ============ */
+:root{
+  --bg:#0d1117; --bg-2:#161b22; --bg-3:#21262d; --bg-4:#30363d;
+  --fg:#e6edf3; --fg-soft:#c9d1d9; --fg-mute:#8b949e;
+  --accent:#2dd4bf; --accent-2:#14b8a6; --accent-glow:rgba(45,212,191,.35);
+  --pink:#f472b6; --purple:#a78bfa; --gold:#fbbf24; --blue:#60a5fa; --green:#34d399; --red:#f87171;
+  --bubble-me:#1e3a5f; --bubble-them:#21262d; --bubble-me-text:#e6edf3; --bubble-them-text:#e6edf3;
+  --border:#30363d; --card:#161b22; --card-2:#1c2128;
+  --shadow:0 10px 40px rgba(0,0,0,.45); --radius:18px; --radius-sm:12px;
+  --font:'Tajawal',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-head:'Cairo','Tajawal',sans-serif;
+}
+[data-theme="light"]{
+  --bg:#f6f7f9; --bg-2:#ffffff; --bg-3:#eef0f3; --bg-4:#dde1e7;
+  --fg:#1f2328; --fg-soft:#3b4250; --fg-mute:#6b7280;
+  --accent:#0d9488; --accent-2:#0f766e; --accent-glow:rgba(13,148,136,.25);
+  --bubble-me:#d1fae5; --bubble-them:#ffffff; --bubble-me-text:#064e3b; --bubble-them-text:#1f2328;
+  --border:#d8dde3; --card:#ffffff; --card-2:#f6f7f9;
+  --shadow:0 10px 30px rgba(0,0,0,.08);
+}
+[data-theme="midnight"]{
+  --bg:#0a0612; --bg-2:#140b22; --bg-3:#1f1330; --bg-4:#2d1d44;
+  --fg:#f3e8ff; --fg-soft:#e9d5ff; --fg-mute:#a78bca;
+  --accent:#c084fc; --accent-2:#a855f7; --accent-glow:rgba(192,132,252,.4);
+  --bubble-me:#3b1d5e; --bubble-them:#1f1330;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:var(--font); background:var(--bg); color:var(--fg);
+  line-height:1.6; -webkit-font-smoothing:antialiased; overflow-x:hidden;
+  transition:background .3s,color .3s;
+}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,textarea,select{font-family:inherit;font-size:inherit}
+::selection{background:var(--accent);color:#000}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--bg-4);border-radius:8px}
+::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+
+/* ============ خلفية متوهجة ============ */
+.bg-glow{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.bg-glow::before,.bg-glow::after{content:'';position:absolute;border-radius:50%;filter:blur(90px);opacity:.35}
+.bg-glow::before{width:520px;height:520px;background:var(--accent);top:-180px;right:-120px;animation:float1 16s ease-in-out infinite}
+.bg-glow::after{width:460px;height:460px;background:var(--pink);bottom:-160px;left:-120px;animation:float2 20s ease-in-out infinite}
+@keyframes float1{50%{transform:translate(-60px,40px) scale(1.1)}}
+@keyframes float2{50%{transform:translate(50px,-30px) scale(1.15)}}
+
+/* ============ الحاويات والشاشات ============ */
+.screen{display:none;min-height:100dvh;animation:fadeIn .35s ease}
+.screen.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.wrap{max-width:1100px;margin:0 auto;padding:0 18px}
+.center-screen{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px}
+
+/* ============ شريط علوي ============ */
+.topbar{
+  position:sticky;top:0;z-index:40;backdrop-filter:blur(14px);
+  background:color-mix(in srgb,var(--bg) 80%,transparent);
+  border-bottom:1px solid var(--border);
+}
+.topbar-in{display:flex;align-items:center;gap:14px;height:60px}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--font-head);font-weight:900;font-size:1.35rem;letter-spacing:-.5px}
+.logo-mark{
+  width:38px;height:38px;border-radius:11px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#04121a;font-weight:900;
+  box-shadow:0 6px 20px var(--accent-glow);font-size:1.1rem;
+}
+.topbar-spacer{flex:1}
+.icon-btn{
+  width:40px;height:40px;border-radius:11px;display:grid;place-items:center;
+  background:var(--bg-3);border:1px solid var(--border);color:var(--fg-soft);transition:.18s;font-size:1.05rem;
+}
+.icon-btn:hover{background:var(--bg-4);color:var(--fg);transform:translateY(-1px)}
+.lang-pill{font-size:.8rem;padding:8px 12px;border-radius:11px;background:var(--bg-3);border:1px solid var(--border);font-weight:700}
+
+/* ============ بطاقة عامة ============ */
+.card{
+  background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+  box-shadow:var(--shadow);
+}
+
+/* ============ بوابة العمر ============ */
+.gate-card{max-width:480px;width:100%;padding:36px 30px;text-align:center}
+.gate-badge{
+  width:78px;height:78px;margin:0 auto 18px;border-radius:22px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#04121a;font-size:2rem;
+  box-shadow:0 10px 30px var(--accent-glow);
+}
+.gate-card h1{font-family:var(--font-head);font-size:1.7rem;margin-bottom:8px}
+.gate-card p{color:var(--fg-mute);margin-bottom:22px;font-size:.98rem}
+.gate-warning{
+  background:color-mix(in srgb,var(--gold) 12%,transparent);border:1px solid color-mix(in srgb,var(--gold) 40%,transparent);
+  border-radius:var(--radius-sm);padding:14px 16px;font-size:.9rem;color:var(--gold);margin-bottom:22px;text-align:right;
+}
+.gate-warning strong{display:block;margin-bottom:4px;color:var(--gold)}
+.gate-actions{display:flex;flex-direction:column;gap:10px}
+.btn{
+  padding:14px 18px;border-radius:13px;font-weight:700;font-size:1rem;transition:.18s;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#04121a;box-shadow:0 8px 24px var(--accent-glow)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 12px 30px var(--accent-glow)}
+.btn-ghost{background:var(--bg-3);border:1px solid var(--border);color:var(--fg-soft)}
+.btn-ghost:hover{background:var(--bg-4);color:var(--fg)}
+.btn-danger{background:color-mix(in srgb,var(--red) 18%,transparent);border:1px solid var(--red);color:var(--red)}
+.btn-danger:hover{background:var(--red);color:#fff}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none!important}
+.gate-foot{margin-top:18px;font-size:.78rem;color:var(--fg-mute)}
+
+/* ============ شاشة الإعداد (Home) ============ */
+.home-wrap{max-width:760px;margin:0 auto;padding:34px 18px 60px}
+.hero{text-align:center;margin-bottom:30px}
+.hero h1{font-family:var(--font-head);font-size:clamp(2rem,7vw,3.1rem);line-height:1.1;margin-bottom:12px;font-weight:900}
+.hero h1 .grad{background:linear-gradient(135deg,var(--accent),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--fg-mute);font-size:1.05rem;max-width:520px;margin:0 auto}
+
+.panel{padding:24px;margin-bottom:20px}
+.panel-head{display:flex;align-items:center;gap:10px;margin-bottom:16px;font-family:var(--font-head);font-weight:700;font-size:1.15rem}
+.panel-head .num{
+  width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:.85rem;
+  background:var(--accent);color:#04121a;font-weight:800;
+}
+
+/* الدول */
+.flags-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.flag-chip{
+  display:flex;align-items:center;gap:8px;padding:11px 13px;border-radius:13px;cursor:pointer;
+  background:var(--bg-3);border:2px solid var(--border);transition:.16s;font-weight:600;font-size:.92rem;
+}
+.flag-chip:hover{border-color:var(--accent);transform:translateY(-1px)}
+.flag-chip.active{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--bg-3));box-shadow:0 0 0 3px var(--accent-glow)}
+.flag-chip .em{font-size:1.3rem;line-height:1}
+
+/* الملصقات */
+.tags-hint{color:var(--fg-mute);font-size:.88rem;margin-bottom:12px}
+.tags-wrap{display:flex;flex-wrap:wrap;gap:8px}
+.tag{
+  padding:8px 14px;border-radius:99px;font-size:.88rem;font-weight:600;cursor:pointer;
+  background:var(--bg-3);border:1px solid var(--border);transition:.15s;display:inline-flex;align-items:center;gap:6px;
+}
+.tag:hover{border-color:var(--accent)}
+.tag.active{background:color-mix(in srgb,var(--accent) 16%,var(--bg-3));border-color:var(--accent);color:var(--fg)}
+.tag .x{opacity:.6;font-size:.95rem}
+.tag-custom{background:transparent;border-style:dashed;color:var(--fg-mute)}
+.tags-input-row{display:flex;gap:8px;margin-top:12px}
+.tags-input-row input{
+  flex:1;padding:10px 14px;border-radius:11px;background:var(--bg-3);border:1px solid var(--border);color:var(--fg);
+}
+.tags-input-row input:focus{outline:none;border-color:var(--accent)}
+.tags-input-row button{padding:0 16px;border-radius:11px;background:var(--accent);color:#04121a;font-weight:700}
+
+/* تفضيلات */
+.prefs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.pref{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 15px;border-radius:13px;
+  background:var(--bg-3);border:1px solid var(--border);
+}
+.pref-text{font-weight:600;font-size:.95rem}
+.pref-text small{display:block;color:var(--fg-mute);font-weight:400;font-size:.78rem;margin-top:2px}
+.switch{position:relative;width:46px;height:26px;flex-shrink:0}
+.switch input{opacity:0;width:0;height:0}
+.switch .slider{position:absolute;inset:0;border-radius:99px;background:var(--bg-4);transition:.2s;cursor:pointer}
+.switch .slider::before{content:'';position:absolute;width:20px;height:20px;border-radius:50%;background:#fff;top:3px;right:3px;transition:.2s}
+.switch input:checked + .slider{background:var(--accent)}
+.switch input:checked + .slider::before{transform:translateX(-20px)}
+
+/* أزرار البدء */
+.start-zone{text-align:center;padding:8px}
+.start-zone .meta{color:var(--fg-mute);font-size:.85rem;margin-bottom:14px}
+.btn-start{
+  font-size:1.15rem;padding:18px 44px;border-radius:16px;width:100%;max-width:420px;
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#04121a;font-weight:800;
+  box-shadow:0 12px 36px var(--accent-glow);
+}
+.btn-start:hover{transform:translateY(-2px);box-shadow:0 16px 44px var(--accent-glow)}
+.rules-note{margin-top:14px;font-size:.8rem;color:var(--fg-mute)}
+
+/* ============ شاشة الدردشة ============ */
+.chat-shell{display:grid;grid-template-rows:auto 1fr auto;height:100dvh;max-width:900px;margin:0 auto}
+.chat-head{
+  display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);
+  background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);
+}
+.chat-head .avatar{
+  width:42px;height:42px;border-radius:13px;display:grid;place-items:center;font-size:1.2rem;
+  background:var(--bg-3);border:1px solid var(--border);position:relative;
+}
+.chat-head .avatar .dot{position:absolute;bottom:-2px;left:-2px;width:13px;height:13px;border-radius:50%;background:var(--green);border:2px solid var(--bg)}
+.chat-head-info{flex:1;min-width:0}
+.chat-head-info .name{font-weight:700;font-size:.98rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.chat-head-info .name .country{font-size:.8rem;color:var(--fg-mute);font-weight:500}
+.chat-head-info .sub{font-size:.78rem;color:var(--fg-mute)}
+.head-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:3px}
+.mini-tag{font-size:.7rem;padding:2px 8px;border-radius:99px;background:var(--bg-3);border:1px solid var(--border);color:var(--fg-soft)}
+
+.chat-body{
+  overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:12px;
+  scroll-behavior:smooth;background:
+    radial-gradient(circle at 20% 0%,color-mix(in srgb,var(--accent) 6%,transparent),transparent 40%),
+    radial-gradient(circle at 80% 100%,color-mix(in srgb,var(--pink) 5%,transparent),transparent 40%);
+}
+.sys-msg{align-self:center;text-align:center;color:var(--fg-mute);font-size:.82rem;padding:7px 14px;border-radius:99px;background:color-mix(in srgb,var(--bg-3) 70%,transparent);border:1px solid var(--border);max-width:90%}
+.sys-msg.warn{color:var(--gold);background:color-mix(in srgb,var(--gold) 10%,transparent);border-color:color-mix(in srgb,var(--gold) 30%,transparent)}
+.sys-msg.err{color:var(--red);background:color-mix(in srgb,var(--red) 10%,transparent);border-color:color-mix(in srgb,var(--red) 30%,transparent)}
+
+.day-divider{align-self:center;font-size:.72rem;color:var(--fg-mute);margin:6px 0;padding:3px 12px;background:var(--bg-3);border-radius:99px}
+
+.msg{max-width:82%;display:flex;flex-direction:column;gap:3px;animation:msgIn .25s ease}
+@keyframes msgIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.msg.me{align-self:flex-end;align-items:flex-end}
+.msg.them{align-self:flex-start;align-items:flex-start}
+.bubble{
+  padding:11px 15px;border-radius:16px;font-size:.97rem;line-height:1.5;word-break:break-word;white-space:pre-wrap;
+}
+.msg.me .bubble{background:var(--bubble-me);color:var(--bubble-me-text);border-bottom-right-radius:5px}
+.msg.them .bubble{background:var(--bubble-them);color:var(--bubble-them-text);border:1px solid var(--border);border-bottom-left-radius:5px}
+.msg-meta{font-size:.68rem;color:var(--fg-mute);padding:0 6px}
+.msg-meta .flag{font-size:.85rem}
+
+/* مؤشر الكتابة */
+.typing{align-self:flex-start;display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:16px;background:var(--bubble-them);border:1px solid var(--border)}
+.typing .dots{display:flex;gap:4px}
+.typing .dots span{width:7px;height:7px;border-radius:50%;background:var(--fg-mute);animation:blink 1.4s infinite}
+.typing .dots span:nth-child(2){animation-delay:.2s}
+.typing .dots span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,60%,100%{opacity:.3}30%{opacity:1}}
+
+/* شريط الكتابة */
+.chat-input{
+  display:flex;align-items:flex-end;gap:10px;padding:12px 14px;border-top:1px solid var(--border);
+  background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);padding-bottom:max(12px,env(safe-area-inset-bottom));
+}
+.chat-input textarea{
+  flex:1;resize:none;max-height:120px;min-height:46px;padding:13px 16px;border-radius:14px;
+  background:var(--bg-3);border:1px solid var(--border);color:var(--fg);line-height:1.4;
+}
+.chat-input textarea:focus{outline:none;border-color:var(--accent)}
+.send-btn{
+  width:46px;height:46px;border-radius:14px;display:grid;place-items:center;flex-shrink:0;
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#04121a;font-size:1.15rem;transition:.15s;
+}
+.send-btn:hover{transform:scale(1.06)}
+.send-btn:disabled{opacity:.4;transform:none}
+.chat-tools{display:flex;flex-direction:column;gap:6px}
+.chat-tools .icon-btn{width:42px;height:42px;font-size:1rem}
+
+/* مؤشر المتصلين */
+.online-pill{
+  display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:99px;
+  background:color-mix(in srgb,var(--green) 14%,var(--bg-3));border:1px solid color-mix(in srgb,var(--green) 35%,var(--border));
+  font-size:.82rem;font-weight:700;color:var(--green);white-space:nowrap;
+}
+.online-pill .live-dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(52,211,153,.6)}70%{box-shadow:0 0 0 8px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+.online-pill.cool{color:var(--fg-mute);background:var(--bg-3);border-color:var(--border)}
+.online-pill.cool .live-dot{background:var(--fg-mute);animation:none}
+
+/* منتقي الملصقات */
+.sticker-picker{
+  position:fixed;bottom:0;left:0;right:0;z-index:40;max-height:55vh;overflow-y:auto;
+  background:var(--bg-2);border-top:1px solid var(--border);box-shadow:0 -10px 40px rgba(0,0,0,.4);
+  border-radius:20px 20px 0 0;padding:14px;transform:translateY(100%);transition:transform .25s ease;
+}
+.sticker-picker[hidden]{display:none}
+.sticker-picker.open{transform:translateY(0)}
+.sp-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.sp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sp-grid button{padding:0;border-radius:12px;background:var(--bg-3);overflow:hidden;aspect-ratio:1;display:grid;place-items:center;transition:.15s}
+.sp-grid button:hover{background:var(--bg-4);transform:scale(1.03)}
+.sp-grid img{width:100%;height:100%;object-fit:cover}
+
+/* رسالة ملصق */
+.msg.sticker .bubble{padding:4px;background:transparent}
+.msg.sticker img{max-width:160px;max-height:160px;border-radius:14px;display:block}
+
+/* شريط البحث */
+.searching-overlay{
+  position:fixed;inset:0;z-index:80;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);
+  display:none;align-items:center;justify-content:center;flex-direction:column;gap:20px;text-align:center;padding:24px;
+}
+.searching-overlay.active{display:flex}
+.radar{width:130px;height:130px;position:relative}
+.radar::before,.radar::after{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid var(--accent);opacity:.4;animation:radarP 2s ease-out infinite}
+.radar::after{animation-delay:1s}
+.radar-core{position:absolute;inset:38%;border-radius:50%;background:var(--accent);box-shadow:0 0 30px var(--accent-glow)}
+@keyframes radarP{0%{transform:scale(.3);opacity:1}100%{transform:scale(1);opacity:0}}
+.searching-overlay h2{font-family:var(--font-head);font-size:1.5rem}
+.searching-overlay p{color:var(--fg-mute);max-width:380px}
+.cancel-search{margin-top:6px}
+
+/* ============ Modal عام ============ */
+.modal-bg{
+  position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);
+  display:none;align-items:center;justify-content:center;padding:18px;
+}
+.modal-bg.active{display:flex;animation:fadeIn .2s}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);width:100%;max-width:440px;max-height:88dvh;overflow-y:auto;box-shadow:var(--shadow)}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--card)}
+.modal-head h3{font-family:var(--font-head);font-size:1.15rem}
+.modal-body{padding:20px}
+.modal-foot{padding:14px 20px;border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-end}
+
+/* قائمة الإجراءات */
+.action-list{display:flex;flex-direction:column;gap:4px}
+.action-item{
+  display:flex;align-items:center;gap:14px;padding:13px 14px;border-radius:12px;cursor:pointer;transition:.15s;width:100%;text-align:right;
+}
+.action-item:hover{background:var(--bg-3)}
+.action-item .ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--bg-3);font-size:1.05rem;flex-shrink:0}
+.action-item .tx{flex:1}
+.action-item .tx b{display:block;font-size:.95rem}
+.action-item .tx small{color:var(--fg-mute);font-size:.78rem}
+.action-item.danger .ic{background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red)}
+.action-item.danger:hover{background:color-mix(in srgb,var(--red) 10%,transparent)}
+
+/* قائمة الإعدادات */
+.set-row{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--border);gap:12px}
+.set-row:last-child{border-bottom:none}
+.set-row .lbl b{display:block;font-size:.95rem}
+.set-row .lbl small{color:var(--fg-mute);font-size:.78rem}
+.theme-pick{display:flex;gap:6px}
+.theme-pick button{width:34px;height:34px;border-radius:9px;border:2px solid var(--border);cursor:pointer}
+.theme-pick button[data-t="dark"]{background:#0d1117}
+.theme-pick button[data-t="light"]{background:#f6f7f9}
+.theme-pick button[data-t="midnight"]{background:linear-gradient(135deg,#0a0612,#3b1d5e)}
+.theme-pick button.active{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-glow)}
+.seg{display:flex;background:var(--bg-3);border-radius:10px;padding:3px;gap:3px}
+.seg button{padding:7px 14px;border-radius:8px;font-size:.85rem;font-weight:600;color:var(--fg-mute)}
+.seg button.active{background:var(--accent);color:#04121a}
+
+/* توست */
+.toast-wrap{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:100;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:100%;max-width:420px;padding:0 16px}
+.toast{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 16px;box-shadow:var(--shadow);font-size:.9rem;font-weight:600;display:flex;align-items:center;gap:10px;animation:toastIn .25s;pointer-events:auto}
+.toast.ok{border-color:var(--green)} .toast.ok .ic{color:var(--green)}
+.toast.err{border-color:var(--red)} .toast.err .ic{color:var(--red)}
+.toast.info{border-color:var(--accent)} .toast.info .ic{color:var(--accent)}
+@keyframes toastIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+
+/* ============ Responsive ============ */
+@media(max-width:640px){
+  .gate-card{padding:28px 20px}
+  .panel{padding:18px}
+  .flags-grid{grid-template-columns:repeat(2,1fr)}
+  .msg{max-width:90%}
+  .chat-head-info .name{font-size:.92rem}
+  .hero h1{font-size:2rem}
+  .topbar-in{height:54px}
+  .logo{font-size:1.15rem}
+  .logo-mark{width:34px;height:34px;font-size:1rem}
+}
+@media(max-width:380px){
+  .flags-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<!-- ============ شاشة بوابة العمر ============ -->
+<section id="screen-gate" class="screen active">
+  <div class="center-screen">
+    <div class="card gate-card">
+      <div class="gate-badge">🔗</div>
+      <h1>خليجِي</h1>
+      <p>دردشة نصية مجهولة مع غريب خليجي — تعرّف على ناس جدد من دول الخليج بمصدر مشترك ولهجة واحدة.</p>
+      <div class="gate-warning">
+        <strong>⚠️ محتوى مخصص لمن هم فوق 18 عامًا</strong>
+        باستخدامك للموقع فإنك تقرّ بأنك بالغ، وتوافق على الالتزام بقواعد المجتمع. يحظَر المحتوى المخلّ بالآداب أو غير القانوني، ويُحتفظ بحق الإبلاغ والحظر.
+      </div>
+      <div class="gate-actions">
+        <button class="btn btn-primary" id="gate-yes">أنا بالغ (18+) — دخول</button>
+        <button class="btn btn-ghost" id="gate-no">مغادرة</button>
+      </div>
+      <div class="gate-foot">بالضغط على «دخول» فإنك توافق على <a href="#" id="open-rules" style="color:var(--accent)">قواعد الاستخدام</a>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ شاشة الإعداد الرئيسية ============ -->
+<section id="screen-home" class="screen">
+  <header class="topbar">
+    <div class="wrap topbar-in">
+      <div class="logo"><span class="logo-mark">خ</span> خليجِي</div>
+      <div class="topbar-spacer"></div>
+      <div class="online-pill cool" id="online-pill"><span class="live-dot"></span><span id="online-count">…</span> متصل</div>
+      <button class="lang-pill" id="lang-toggle">AR</button>
+      <button class="icon-btn" id="open-settings" title="الإعدادات">⚙️</button>
+    </div>
+  </header>
+
+  <div class="home-wrap">
+    <div class="hero">
+      <h1>تحدّث مع <span class="grad">غريب</span><br>بشكل مجهول</h1>
+      <p>اضغط ابدأ وسيتم وصلُك بغريب عشوائي فورًا — بلا تسجيل، بلا اسم، بلا كشف هوية.</p>
+    </div>
+
+    <!-- ابدأ -->
+    <div class="start-zone">
+      <div class="meta" id="start-meta">جاهز للبحث عن غريب عشوائي؟</div>
+      <button class="btn btn-start" id="btn-start">🔍 ابدأ البحث عن غريب</button>
+      <div class="rules-note">ببدئك للبحث فإنك توافق على قواعد المجتمع. كن محترمًا — الإساءة تؤدي للحظر.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ شاشة الدردشة ============ -->
+<section id="screen-chat" class="screen">
+  <div class="chat-shell">
+    <header class="chat-head">
+      <button class="icon-btn" id="chat-back" title="رجوع">›</button>
+      <div class="avatar">👤<span class="dot"></span></div>
+      <div class="chat-head-info">
+        <div class="name">غريب مجهول</div>
+        <div class="sub" id="partner-sub">متصل الآن</div>
+      </div>
+      <button class="icon-btn" id="chat-skip" title="غريب جديد">🔄</button>
+    </header>
+
+    <div class="chat-body" id="chat-body"></div>
+
+    <footer class="chat-input">
+      <div class="chat-tools">
+        <button class="icon-btn" id="btn-sticker" title="ملصق">🎉</button>
+        <button class="icon-btn" id="btn-emoji" title="إيموجي">😊</button>
+      </div>
+      <textarea id="msg-input" rows="1" placeholder="اكتب رسالة…" maxlength="1000"></textarea>
+      <button class="send-btn" id="btn-send" title="إرسال">➤</button>
+    </footer>
+  </div>
+
+  <!-- منتقي الملصقات -->
+  <div class="sticker-picker" id="sticker-picker" hidden>
+    <div class="sp-head"><b>ملصقات</b><button class="icon-btn" id="sp-close">✕</button></div>
+    <div class="sp-grid" id="sp-grid"></div>
+  </div>
+
+  <div class="searching-overlay" id="searching-overlay">
+    <div class="radar"><div class="radar-core"></div></div>
+    <h2>نبحث عن غريب…</h2>
+    <p id="search-status">جارٍ البحث عن غريب عشوائي. قد يستغرق ذلك لحظات.</p>
+    <button class="btn btn-ghost cancel-search" id="cancel-search">إلغاء البحث</button>
+  </div>
+</section>
+
+<!-- ============ Modal: القواعد ============ -->
+<div class="modal-bg" id="modal-rules">
+  <div class="modal">
+    <div class="modal-head"><h3>قواعد الاستخدام</h3><button class="icon-btn" data-close>✕</button></div>
+    <div class="modal-body" style="line-height:1.8;font-size:.95rem">
+      <p style="margin-bottom:10px">الموقع مخصص للبالغين (18+) فقط ويهدف إلى دردشة محترمة ومجهولة. يُمنع ما يلي:</p>
+      <ul style="padding-right:20px;color:var(--fg-soft)">
+        <li>المحتوى الإباحي أو الفاضح أو المخلّ بالآداب.</li>
+        <li>التحرّش أو العنصرية أو خطاب الكراهية.</li>
+        <li>طلب معلومات شخصية (هوية، موقع، مال) أو مشاركتها.</li>
+        <li>الترويج أو الإعلان أو السبام.</li>
+        <li>انتحال شخصية الغير أو الجهات الرسمية.</li>
+      </ul>
+      <p style="margin-top:10px;color:var(--fg-mute);font-size:.85rem">المخالفات تؤدي إلى الحظر. كل محادثة تُسجَّل تلقائيًا للمراجعة عند الإبلاغ. استخدم زر «إبلاغ» عند أي تجاوز.</p>
+    </div>
+    <div class="modal-foot"><button class="btn btn-primary" data-close>فهمت</button></div>
+  </div>
+</div>
+
+<!-- ============ Modal: الإعدادات ============ -->
+<div class="modal-bg" id="modal-settings">
+  <div class="modal">
+    <div class="modal-head"><h3>الإعدادات</h3><button class="icon-btn" data-close>✕</button></div>
+    <div class="modal-body">
+      <div class="set-row">
+        <div class="lbl"><b>المظهر</b><small>اختر ثيم الواجهة</small></div>
+        <div class="theme-pick" id="theme-pick">
+          <button data-t="dark" title="داكن">🌙</button>
+          <button data-t="light" title="فاتح">☀️</button>
+          <button data-t="midnight" title="منتصف الليل">🌃</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="lbl"><b>اللغة</b><small>لغة الواجهة</small></div>
+        <div class="seg" id="seg-lang">
+          <button data-l="ar" class="active">العربية</button>
+          <button data-l="en">English</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="lbl"><b>الأصوات</b><small>تنبيه عند وصول رسالة</small></div>
+        <span class="switch"><input type="checkbox" id="set-sound" checked><span class="slider"></span></span>
+      </div>
+      <div class="set-row">
+        <div class="lbl"><b>مسح البيانات المحلية</b><small>حذف المحادثات المحفوظة والإعدادات</small></div>
+        <button class="btn btn-ghost" id="set-clear" style="padding:8px 14px;font-size:.85rem">مسح</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Toasts ============ -->
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<script>
+// ==================== البيانات ====================
+// ملصقات GIF (روابط Giphy ثابتة موثّقة). يمكن استبدالها لاحقًا بأي روابط .gif مباشرة.
+const STICKERS = [
+  { url:'https://media.giphy.com/media/3o7abldj0b3rxrZUxW/giphy.gif', label:'مرحبًا' },
+  { url:'https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/giphy.gif', label:'ضحك' },
+  { url:'https://media.giphy.com/media/JltOMwYmi0VrO/giphy.gif', label:'كلب' },
+  { url:'https://media.giphy.com/media/3og0IFrHkIglEOg8Ba/giphy.gif', label:'رقص' },
+];
+
+// ==================== الحالة ====================
+const S = {
+  gate:false, lang:'ar', theme:'dark',
+  settings:{sound:true},
+  partner:null,
+  convo:[],              // [{from:'me'|'them'|'sys', text|url, time}]
+  partnerTypingTimer:null,
+  searching:false, inChat:false,
+  socket:null,           // اتصال Socket.io
+  onlineCount:0,
+};
+
+// ==================== اتصال Socket.io ====================
+function connectSocket(){
+  if(S.socket){ try{S.socket.disconnect();}catch(e){} }
+  S.socket = io({ transports:['websocket','polling'], reconnection:true, reconnectionDelay:800 });
+  S.socket.on('connect', ()=>{ console.log('[socket] connected', S.socket.id); });
+  S.socket.on('disconnect', ()=>{ console.log('[socket] disconnected'); if(S.inChat){ pushSys('انقطع الاتصال بالخادم — نحاول إعادة الوصل…','warn'); } });
+  S.socket.on('connect_error', (e)=>{ console.warn('[socket] connect error', e); });
+
+  // عدد المتصلين
+  S.socket.on('online_count', (n)=>{ S.onlineCount=n; updateOnlinePill(); });
+
+  // أثناء البحث
+  S.socket.on('searching', (d)=>{
+    const pos = d.position ? ` (${d.position} في الطابور)` : '';
+    $('#search-status').textContent = 'نبحث عن غريب عشوائي'+pos+'…';
+  });
+
+  // تم التطابق مع غريب
+  S.socket.on('matched', (d)=>{
+    S.searching=false; S.inChat=true; S.convo=[];
+    S.partner = { connected:true };
+    $('#searching-overlay').classList.remove('active');
+    $('#chat-body').innerHTML='';
+    $('#partner-sub').textContent = 'متصل الآن';
+    pushSys('تم الاتصال بغريب مجهول. كن محترمًا 🌿');
+    focusInput();
+    if(d.onlineCount){ S.onlineCount=d.onlineCount; updateOnlinePill(); }
+  });
+
+  // رسالة من الغريب
+  S.socket.on('chat_message', (d)=>{
+    pushThem(d.text, d.ts);
+  });
+
+  // ملصق من الغريب
+  S.socket.on('sticker', (d)=>{
+    pushSticker('them', d.url, d.ts);
+  });
+
+  // مؤشر كتابة الغريب
+  S.socket.on('typing', (d)=>{
+    if(d.isTyping) showTyping(); else hideTyping();
+  });
+
+  // غادر الغريب
+  S.socket.on('partner_left', (d)=>{
+    hideTyping();
+    const msg = d.reason==='skip' ? 'تخطّى الغريب المحادثة.' :
+                d.reason==='disconnect' ? 'انقطع اتصال الغريب.' :
+                d.reason==='new_search' ? 'بحث الغريب عن شخص آخر.' :
+                'غادر الغريب المحادثة.';
+    pushSys(msg, 'warn');
+    S.inChat=false; S.partner=null;
+    showEndBar();
+  });
+}
+
+function updateOnlinePill(){
+  const el=$('#online-count'); if(!el)return;
+  el.textContent = S.onlineCount>0 ? S.onlineCount : '…';
+  const pill=$('#online-pill');
+  if(pill) pill.classList.toggle('cool', S.onlineCount<=1);
+}
+
+// شريط نهاية المحادثة (عائم)
+function showEndBar(){
+  if($('#end-bar'))return;
+  const el=document.createElement('div');
+  el.id='end-bar'; el.style.cssText='position:fixed;bottom:0;left:0;right:0;z-index:50;padding:14px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--border);display:flex;gap:10px;justify-content:center';
+  el.innerHTML=`<button class="btn btn-primary" id="endbar-new" style="flex:1;max-width:320px">🔄 غريب جديد</button>
+    <button class="btn btn-ghost" id="endbar-home" style="max-width:160px">🏠 الرئيسية</button>`;
+  document.body.appendChild(el);
+  $('#endbar-new').onclick=()=>{ el.remove(); startSearch(); };
+  $('#endbar-home').onclick=()=>{ el.remove(); showScreen('screen-home'); };
+}
+
+// ==================== أدوات ====================
+const $ = (s,r=document)=>r.querySelector(s);
+const $$ = (s,r=document)=>[...r.querySelectorAll(s)];
+const fmtTime = d => d.toLocaleTimeString('ar',{hour:'2-digit',minute:'2-digit'});
+function toast(msg,type='info',ic){
+  const el=document.createElement('div');el.className='toast '+type;
+  el.innerHTML=`<span class="ic">${ic||(type==='ok'?'✅':type==='err'?'⚠️':'ℹ️')}</span><span>${msg}</span>`;
+  $('#toast-wrap').appendChild(el);
+  setTimeout(()=>{el.style.opacity='0';el.style.transform='translateY(20px)';setTimeout(()=>el.remove(),250);},2800);
+}
+function showScreen(id){ $$('.screen').forEach(s=>s.classList.remove('active')); $('#'+id).classList.add('active'); }
+function saveState(){
+  localStorage.setItem('kh_state',JSON.stringify({
+    lang:S.lang,theme:S.theme,settings:S.settings
+  }));
+}
+function loadState(){
+  try{
+    const d=JSON.parse(localStorage.getItem('kh_state')||'{}');
+    if(d.lang)S.lang=d.lang; if(d.theme)S.theme=d.theme;
+    if(d.settings)S.settings={...S.settings,...d.settings};
+  }catch(e){}
+}
+function applyTheme(){ document.documentElement.setAttribute('data-theme',S.theme); $$('#theme-pick button').forEach(b=>b.classList.toggle('active',b.dataset.t===S.theme)); }
+function playBeep(){
+  if(!S.settings.sound) return;
+  try{
+    const c=new (window.AudioContext||window.webkitAudioContext)();
+    const o=c.createOscillator(),g=c.createGain();
+    o.connect(g);g.connect(c.destination);o.frequency.value=660;g.gain.value=.06;
+    o.start();o.stop(c.currentTime+.12);setTimeout(()=>c.close(),200);
+  }catch(e){}
+}
+
+// ==================== البوابة ====================
+$('#gate-yes').onclick=()=>{S.gate=true;showScreen('screen-home');};
+$('#gate-no').onclick=()=>{document.body.innerHTML='<div style="display:grid;place-items:center;height:100dvh;text-align:center;padding:24px;color:var(--fg-mute)"><div><h2 style="color:var(--fg);margin-bottom:8px">إلى اللقاء 👋</h2>الموقع مخصص للبالغين فقط.</div></div>';};
+$('#open-rules').onclick=e=>{e.preventDefault();openModal('modal-rules');};
+
+// ==================== القائمة الرئيسية ====================
+// (بلا أعلام، بلا ملصقات اهتمامات — المطابقة عشوائية مع أي شخص)
+
+$('#btn-start').onclick=startSearch;
+
+// ==================== البحث والمطابقة (خادم حقيقي) ====================
+function startSearch(){
+  if(!S.socket){ connectSocket(); }
+  // أمسح أي شريط نهاية سابق
+  const eb=$('#end-bar'); if(eb)eb.remove();
+  S.searching=true; S.inChat=false; S.partner=null;
+  showScreen('screen-chat');
+  $('#searching-overlay').classList.add('active');
+  $('#search-status').textContent = 'نبحث عن غريب عشوائي…';
+  // أرسل طلب البحث للخادم (بلا بيانات — مطابقة عشوائية مع أي شخص)
+  S.socket.emit('start_search', {}, (ack)=>{
+    if(!ack || !ack.ok){
+      $('#search-status').textContent = 'تعذّر بدء البحث: '+(ack && ack.error ? ack.error : 'خطأ غير معروف');
+    }
+  });
+}
+$('#cancel-search').onclick=()=>{
+  S.searching=false;
+  if(S.socket) S.socket.emit('cancel_search');
+  $('#searching-overlay').classList.remove('active');
+  showScreen('screen-home');
+};
+
+// ==================== الرسائل ====================
+function pushSys(text,kind){
+  const el=document.createElement('div');el.className='sys-msg'+(kind?' '+kind:'');el.textContent=text;
+  $('#chat-body').appendChild(el); scrollBottom();
+  S.convo.push({from:'sys',text,time:Date.now()});
+}
+function pushMe(text,ts){
+  const el=document.createElement('div');el.className='msg me';
+  const d = ts?new Date(ts):new Date();
+  el.innerHTML=`<div class="bubble">${escapeHtml(text)}</div><div class="msg-meta">${fmtTime(d)}</div>`;
+  $('#chat-body').appendChild(el); scrollBottom();
+  S.convo.push({from:'me',text,time:d.getTime()});
+}
+function pushThem(text,ts){
+  hideTyping();
+  const d = ts?new Date(ts):new Date();
+  const el=document.createElement('div');el.className='msg them';
+  el.innerHTML=`<div class="bubble">${escapeHtml(text)}</div><div class="msg-meta">${fmtTime(d)}</div>`;
+  $('#chat-body').appendChild(el); scrollBottom();
+  S.convo.push({from:'them',text,time:d.getTime()});
+  playBeep();
+}
+function pushSticker(who,url,ts){
+  hideTyping();
+  const d = ts?new Date(ts):new Date();
+  const el=document.createElement('div');el.className='msg sticker '+(who==='me'?'me':'them');
+  el.innerHTML=`<div class="bubble"><img src="${escapeHtml(url)}" alt="ملصق" loading="lazy"></div><div class="msg-meta">${fmtTime(d)}</div>`;
+  $('#chat-body').appendChild(el); scrollBottom();
+  S.convo.push({from:who,url,time:d.getTime()});
+  if(who==='them') playBeep();
+}
+function showTyping(){
+  if($('#typing-indicator'))return;
+  const el=document.createElement('div');el.className='typing';el.id='typing-indicator';
+  el.innerHTML=`<div class="dots"><span></span><span></span><span></span></div><span style="font-size:.8rem;color:var(--fg-mute)">الغريب يكتب…</span>`;
+  $('#chat-body').appendChild(el); scrollBottom();
+}
+function hideTyping(){ const t=$('#typing-indicator'); if(t)t.remove(); }
+function scrollBottom(){ const b=$('#chat-body'); b.scrollTop=b.scrollHeight; }
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function focusInput(){ setTimeout(()=>$('#msg-input').focus(),100); }
+
+// إرسال
+const msgInput=$('#msg-input');
+function autoGrow(){ msgInput.style.height='auto'; msgInput.style.height=Math.min(msgInput.scrollHeight,120)+'px'; $('#btn-send').disabled=!msgInput.value.trim(); }
+msgInput.addEventListener('input',()=>{
+  autoGrow();
+  // أرسل مؤشر الكتابة للطرف الآخر
+  if(S.inChat && S.socket){
+    if(typingSendTimer) clearTimeout(typingSendTimer);
+    typingSendTimer = setTimeout(()=>{
+      S.socket.emit('typing', { isTyping: !!msgInput.value.trim() });
+    }, 250);
+  }
+});
+let typingSendTimer=null;
+msgInput.addEventListener('blur',()=>{
+  if(S.inChat && S.socket){ S.socket.emit('typing', { isTyping:false }); }
+});
+msgInput.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg();}
+});
+$('#btn-send').onclick=sendMsg;
+function sendMsg(){
+  const t=msgInput.value.trim();
+  if(!t || !S.inChat)return;
+  if(!S.socket){toast('لا يوجد اتصال بالخادم','err');return;}
+  pushMe(t);
+  msgInput.value=''; autoGrow();
+  S.socket.emit('typing',{isTyping:false});
+  S.socket.emit('chat_message', { text:t }, (ack)=>{
+    if(!ack || !ack.ok){ pushSys('تعذّر إرسال الرسالة.', 'err'); }
+  });
+}
+
+// ==================== زر التخطّي المباشر + منتقي الملصقات ====================
+$('#chat-skip').onclick=()=>{ endChat('skip'); setTimeout(startSearch,300); };
+$('#chat-back').onclick=()=>{ if(confirm('إنهاء المحادثة والعودة للرئيسية؟')){ endChat('manual'); showScreen('screen-home'); } };
+
+// منتقي الملصقات
+const sp=$('#sticker-picker');
+function renderStickerPicker(){
+  $('#sp-grid').innerHTML = STICKERS.map((s,i)=>
+    `<button data-i="${i}" title="${escapeHtml(s.label)}"><img src="${escapeHtml(s.url)}" alt="${escapeHtml(s.label)}" loading="lazy"></button>`).join('');
+  $$('#sp-grid button').forEach(b=>b.onclick=()=>{
+    const s=STICKERS[b.dataset.i];
+    sendSticker(s.url);
+    closeStickerPicker();
+  });
+}
+function openStickerPicker(){ sp.hidden=false; requestAnimationFrame(()=>sp.classList.add('open')); }
+function closeStickerPicker(){ sp.classList.remove('open'); setTimeout(()=>{sp.hidden=true},250); }
+$('#btn-sticker').onclick=()=>{ sp.classList.contains('open')?closeStickerPicker():openStickerPicker(); };
+$('#sp-close').onclick=closeStickerPicker;
+function sendSticker(url){
+  if(!S.inChat || !S.socket)return;
+  pushSticker('me', url);
+  S.socket.emit('sticker', { url }, (ack)=>{
+    if(!ack || !ack.ok){ pushSys('تعذّر إرسال الملصق.', 'err'); }
+  });
+}
+
+function endChat(reason){
+  S.inChat=false;
+  hideTyping();
+  // أبلغ الخادم بالتخطّي/الإنهاء ليُعلِم الطرف الآخر
+  if(S.socket && (reason==='skip' || reason==='manual')){
+    S.socket.emit('skip');
+  }
+  // أزل شريط النهاية إن وُجد
+  const eb=$('#end-bar'); if(eb)eb.remove();
+}
+
+function saveConvo(){
+  if(S.convo.length<=1){toast('لا يوجد ما يُحفظ بعد','err');return;}
+  const lines = S.convo.map(m=>{
+    if(m.from==='sys') return '— '+m.text;
+    if(m.from==='me') return 'أنا: '+(m.text||'[ملصق]');
+    return 'غريب: '+(m.text||'[ملصق]');
+  }).join('\n');
+  const header = `محادثة خليجِي — ${new Date().toLocaleString('ar')}\n${'─'.repeat(30)}\n`;
+  const blob=new Blob([header+lines],{type:'text/plain;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='khaleeji-chat-'+Date.now()+'.txt';
+  a.click();
+  toast('تم حفظ المحادثة','ok','💾');
+}
+
+// ==================== الإعدادات ====================
+$('#open-settings').onclick=()=>{
+  $('#set-sound').checked=S.settings.sound;
+  openModal('modal-settings');
+};
+$('#set-sound').onchange=e=>{S.settings.sound=e.target.checked;saveState();};
+$('#set-clear').onclick=()=>{
+  if(!confirm('مسح كل البيانات المحلية؟'))return;
+  localStorage.removeItem('kh_state');localStorage.removeItem('kh_last_convo');
+  toast('تم مسح البيانات','ok','🧹');
+  setTimeout(()=>location.reload(),600);
+};
+$$('#theme-pick button').forEach(b=>b.onclick=()=>{S.theme=b.dataset.t;saveState();applyTheme();});
+$$('#seg-lang button').forEach(b=>b.onclick=()=>{
+  S.lang=b.dataset.l;saveState();
+  $$('#seg-lang button').forEach(x=>x.classList.toggle('active',x===b));
+  $('#lang-toggle').textContent=S.lang.toUpperCase();
+  applyLang();
+});
+
+$('#lang-toggle').onclick=()=>{
+  S.lang = S.lang==='ar'?'en':'ar';
+  $('#lang-toggle').textContent=S.lang.toUpperCase();
+  $$('#seg-lang button').forEach(x=>x.classList.toggle('active',x.dataset.l===S.lang));
+  saveState();applyLang();
+};
+
+function applyLang(){
+  if(S.lang==='ar'){document.documentElement.lang='ar';document.documentElement.dir='rtl';}
+  else{document.documentElement.lang='en';document.documentElement.dir='ltr';}
+}
+
+// ==================== Modals ====================
+function openModal(id){$('#'+id).classList.add('active');}
+function closeModal(id){$('#'+id).classList.remove('active');}
+$$('[data-close]').forEach(b=>b.onclick=()=>{
+  const m=b.closest('.modal-bg'); if(m)m.classList.remove('active');
+});
+$$('.modal-bg').forEach(bg=>bg.onclick=e=>{if(e.target===bg)bg.classList.remove('active');});
+
+// ==================== الإيموجي السريع ====================
+$('#btn-emoji').onclick=()=>{
+  const set=['😊','😂','❤️','👍','🔥','✨','🌙','☕','⚽','🚗','🙏','😎'];
+  const p=msgInput.selectionStart||msgInput.value.length;
+  msgInput.value=msgInput.value.slice(0,p)+set[Math.floor(Math.random()*set.length)]+msgInput.value.slice(p);
+  autoGrow(); focusInput();
+};
+
+// ==================== Init ====================
+loadState();
+applyTheme();
+$('#lang-toggle').textContent=S.lang.toUpperCase();
+$$('#seg-lang button').forEach(x=>x.classList.toggle('active',x.dataset.l===S.lang));
+applyLang();
+renderStickerPicker();
+// اتصل بالخادم فورًا لعرض عدد المتصلين
+connectSocket();
+updateOnlinePill();
+// معالجة beforeunload لتنبيه عند مغادرة أثناء محادثة
+window.addEventListener('beforeunload', e=>{
+  if(S.inChat){ e.preventDefault(); e.returnValue=''; return ''; }
+});
+</script>
+</body>
+</html>
+

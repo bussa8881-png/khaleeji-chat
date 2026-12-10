@@ -1,0 +1,19 @@
+{
+  "name": "khaleeji-chat",
+  "version": "1.0.0",
+  "description": "دردشة مجهولة مع غريب خليجي — تواصل حقيقي بين الناس",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.4"
+  }
+}
